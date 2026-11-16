@@ -1,0 +1,1299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Spelling Bee Competition Master - Official Judge Console</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- SheetJS (Excel Parser) -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  
+  <!-- Canvas Confetti -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+  <style>
+    .font-mono-code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .glass-card { background: rgba(30, 41, 59, 0.75); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.08); }
+    .glass-card-amber { background: rgba(45, 30, 15, 0.6); backdrop-filter: blur(12px); border: 1px solid rgba(245, 158, 11, 0.25); }
+    .glass-card-emerald { background: rgba(15, 45, 30, 0.6); backdrop-filter: blur(12px); border: 1px solid rgba(16, 185, 129, 0.25); }
+    
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #090d16; }
+    ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #334155; }
+
+    @keyframes pulse-subtle {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.92; transform: scale(0.995); }
+    }
+    .animate-pulse-subtle { animation: pulse-subtle 3s infinite ease-in-out; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans flex flex-col selection:bg-amber-500 selection:text-slate-950">
+
+  <header class="bg-slate-900/90 border-b border-slate-800 sticky top-0 z-30 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="bg-gradient-to-tr from-amber-500 to-amber-400 text-slate-950 p-2.5 rounded-xl font-black text-xl shadow-lg shadow-amber-500/20">
+          <i class="fa-solid fa-trophy"></i>
+        </div>
+        <div>
+          <h1 class="font-black text-lg leading-tight tracking-wide text-white flex items-center gap-2">
+            Spelling Bee <span class="text-amber-400">Judge Master</span>
+            <span class="text-[10px] bg-amber-500/10 text-amber-400 border border-amber-500/30 px-2 py-0.5 rounded-full font-semibold uppercase">Pro Console</span>
+          </h1>
+          <p class="text-xs text-slate-400">Official Multi-Round Competition Manager & Automator</p>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="flex items-center bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs sm:text-sm">
+        <button onclick="switchTab('setup')" id="nav-setup" class="px-3 sm:px-4 py-1.5 rounded-lg font-medium transition-all text-amber-400 bg-slate-800 shadow">
+          <i class="fa-solid fa-sliders mr-1.5"></i>Setup
+        </button>
+        <button onclick="switchTab('words')" id="nav-words" class="px-3 sm:px-4 py-1.5 rounded-lg font-medium transition-all text-slate-400 hover:text-white">
+          <i class="fa-solid fa-book-bookmark mr-1.5"></i>Words (<span id="count-words">0</span>)
+        </button>
+        <button onclick="switchTab('students')" id="nav-students" class="px-3 sm:px-4 py-1.5 rounded-lg font-medium transition-all text-slate-400 hover:text-white">
+          <i class="fa-solid fa-users mr-1.5"></i>Spellers (<span id="count-students">0</span>)
+        </button>
+        <button onclick="switchTab('arena')" id="nav-arena" class="px-3 sm:px-4 py-1.5 rounded-lg font-medium transition-all text-slate-400 hover:text-white">
+          <i class="fa-solid fa-gavel mr-1.5 text-amber-400"></i>Judge Arena
+        </button>
+        <button onclick="switchTab('results')" id="nav-results" class="px-3 sm:px-4 py-1.5 rounded-lg font-medium transition-all text-slate-400 hover:text-white">
+          <i class="fa-solid fa-chart-line mr-1.5 text-indigo-400"></i>Results
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 space-y-6">
+
+    <!-- 1. SETUP TAB -->
+    <section id="tab-setup" class="space-y-6">
+      <div class="bg-gradient-to-r from-amber-500/10 via-slate-900 to-indigo-950/40 border border-amber-500/20 p-6 rounded-2xl flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 class="text-xl font-bold text-white flex items-center gap-2">
+            <i class="fa-solid fa-cloud-arrow-up text-amber-400"></i> Import Competition Files
+          </h2>
+          <p class="text-slate-400 text-xs sm:text-sm mt-1 max-w-2xl">
+            Upload your official multi-sheet Excel word banks and student rosters. Our non-blocking parser handles large files (38+ sheets, 800+ words) effortlessly without freezing the browser.
+          </p>
+        </div>
+        <button onclick="clearAllData()" class="px-3 py-2 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs rounded-xl transition-all flex items-center gap-2">
+          <i class="fa-solid fa-trash-can"></i> Reset All Data
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- Word List Upload Box -->
+        <div class="glass-card p-6 rounded-2xl flex flex-col justify-between hover:border-amber-500/40 transition-all group">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-amber-400 bg-amber-400/10 border border-amber-400/20 px-2.5 py-1 rounded-md">Step 1: Word Bank</span>
+              <i class="fa-solid fa-file-excel text-2xl text-slate-500 group-hover:text-amber-400 transition-colors"></i>
+            </div>
+            <h3 class="text-base font-bold text-white">Upload Multi-Sheet Word Bank</h3>
+            <p class="text-xs text-slate-400 mt-1 leading-relaxed">
+              Supports 38+ sheet Excel files (.xlsx, .xls, .csv). Extracts Word, Phonetic, Meaning, and Sentence across sheets.
+            </p>
+          </div>
+          <div class="mt-6">
+            <input type="file" id="wordFileInput" accept=".xlsx, .xls, .csv, .txt" class="hidden" onchange="handleWordFileUpload(event)">
+            <label for="wordFileInput" class="cursor-pointer border-2 border-dashed border-slate-700 hover:border-amber-400 bg-slate-900/50 hover:bg-slate-900 rounded-xl p-5 text-center block transition-all">
+              <i class="fa-solid fa-file-arrow-up text-3xl text-amber-400 mb-2"></i>
+              <div class="font-bold text-sm text-slate-200">Select Word Bank File</div>
+              <div class="text-[11px] text-slate-500 mt-1">.xlsx, .xls, .csv</div>
+            </label>
+          </div>
+        </div>
+
+        <!-- Student List Upload Box -->
+        <div class="glass-card p-6 rounded-2xl flex flex-col justify-between hover:border-emerald-500/40 transition-all group">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-400 bg-emerald-400/10 border border-emerald-400/20 px-2.5 py-1 rounded-md">Step 2: Student Roster</span>
+              <i class="fa-solid fa-users text-2xl text-slate-500 group-hover:text-emerald-400 transition-colors"></i>
+            </div>
+            <h3 class="text-base font-bold text-white">Upload Student Roster</h3>
+            <p class="text-xs text-slate-400 mt-1 leading-relaxed">
+              Intelligently ignores section headers (e.g., <i>'CLASS 9-CAUVERY'</i>) and table headers (<i>'Sl No'</i>, <i>'Name'</i>) to extract clean student names paired with Class/Section.
+            </p>
+          </div>
+          <div class="mt-6">
+            <input type="file" id="studentFileInput" accept=".xlsx, .xls, .csv, .txt" class="hidden" onchange="handleStudentFileUpload(event)">
+            <label for="studentFileInput" class="cursor-pointer border-2 border-dashed border-slate-700 hover:border-emerald-400 bg-slate-900/50 hover:bg-slate-900 rounded-xl p-5 text-center block transition-all">
+              <i class="fa-solid fa-user-plus text-3xl text-emerald-400 mb-2"></i>
+              <div class="font-bold text-sm text-slate-200">Select Student Roster File</div>
+              <div class="text-[11px] text-slate-500 mt-1">.xlsx, .xls, .csv</div>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass-card p-6 rounded-2xl grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+        <div class="p-4 bg-slate-900/60 rounded-xl border border-slate-800">
+          <div class="text-2xl font-black text-amber-400" id="stat-words">0</div>
+          <div class="text-xs text-slate-400 mt-1">Loaded Words</div>
+        </div>
+        <div class="p-4 bg-slate-900/60 rounded-xl border border-slate-800">
+          <div class="text-2xl font-black text-emerald-400" id="stat-students">0</div>
+          <div class="text-xs text-slate-400 mt-1">Active Spellers</div>
+        </div>
+        <div class="p-4 bg-slate-900/60 rounded-xl border border-slate-800">
+          <div class="text-2xl font-black text-indigo-400" id="stat-sheets">0</div>
+          <div class="text-xs text-slate-400 mt-1">Word Sheets / Levels</div>
+        </div>
+        <div class="p-4 bg-slate-900/60 rounded-xl border border-slate-800 flex items-center justify-center">
+          <button onclick="startArenaView()" class="w-full h-full bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-black text-sm rounded-lg flex items-center justify-center gap-2 transition-all shadow-lg shadow-amber-500/20 active:scale-95">
+            <i class="fa-solid fa-play"></i> LAUNCH ARENA
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. WORDS TAB -->
+    <section id="tab-words" class="hidden space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-4 bg-slate-900 p-4 rounded-xl border border-slate-800">
+        <div class="flex items-center gap-3 flex-1 min-w-[240px]">
+          <i class="fa-solid fa-magnifying-glass text-slate-500"></i>
+          <input type="text" id="wordSearchInput" oninput="renderWordsTable()" placeholder="Search word, meaning, or phonetic..." class="bg-transparent text-sm text-white focus:outline-none w-full">
+        </div>
+        <div class="flex items-center gap-3">
+          <select id="sheetFilterSelect" onchange="renderWordsTable()" class="bg-slate-950 border border-slate-800 text-xs text-slate-300 rounded-lg px-3 py-2 focus:outline-none">
+            <option value="ALL">All Sheets / Levels</option>
+          </select>
+          <span class="text-xs text-slate-400" id="wordsPaginationInfo">Showing 0 words</span>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-2xl overflow-hidden border border-slate-800">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-900 text-slate-400 uppercase font-semibold border-b border-slate-800">
+              <tr>
+                <th class="py-3 px-4">#</th>
+                <th class="py-3 px-4">Word</th>
+                <th class="py-3 px-4">Phonetic</th>
+                <th class="py-3 px-4">Meaning</th>
+                <th class="py-3 px-4">Sentence</th>
+                <th class="py-3 px-4">Sheet / Level</th>
+              </tr>
+            </thead>
+            <tbody id="wordsTableBody" class="divide-y divide-slate-800/60 text-slate-300">
+              <tr><td colspan="6" class="text-center py-8 text-slate-500">No word bank loaded yet. Upload file in Setup tab.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="p-3 bg-slate-900/80 border-t border-slate-800 flex items-center justify-between">
+          <button onclick="changeWordPage(-1)" id="btnPrevPage" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 rounded-md disabled:opacity-40">Previous</button>
+          <span class="text-xs text-slate-400" id="pageIndicator">Page 1 of 1</span>
+          <button onclick="changeWordPage(1)" id="btnNextPage" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 rounded-md disabled:opacity-40">Next</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. STUDENTS TAB -->
+    <section id="tab-students" class="hidden space-y-4">
+      <div class="glass-card rounded-2xl p-4 overflow-hidden border border-slate-800">
+        <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
+          <div>
+            <h3 class="font-bold text-white text-base">Registered Spellers</h3>
+            <p class="text-xs text-slate-400">Section headers and non-student rows are automatically filtered out.</p>
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="text-xs text-slate-300 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800" id="activeStudentCount">Active: 0 | Disqualified: 0</span>
+            <button onclick="showAddStudentModal()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-bold text-xs rounded-lg transition-all">
+              <i class="fa-solid fa-plus mr-1"></i> Add Speller
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-900 text-slate-400 uppercase font-semibold border-b border-slate-800">
+              <tr>
+                <th class="py-3 px-4">#</th>
+                <th class="py-3 px-4">Student Name</th>
+                <th class="py-3 px-4">Class / Section</th>
+                <th class="py-3 px-4">Status</th>
+                <th class="py-3 px-4">Rounds Passed</th>
+                <th class="py-3 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="studentsTableBody" class="divide-y divide-slate-800/60 text-slate-300">
+              <tr><td colspan="6" class="text-center py-8 text-slate-500">No spellers loaded yet. Upload roster file in Setup tab.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. JUDGE ARENA TAB -->
+    <section id="tab-arena" class="hidden space-y-6">
+      
+      <!-- Top Arena Header Banner -->
+      <div class="glass-card-amber p-4 sm:p-5 rounded-2xl flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs uppercase tracking-widest text-amber-400 font-black bg-amber-500/20 px-2.5 py-0.5 rounded border border-amber-500/30">
+              Round <span id="arenaRoundNumber">1</span>
+            </span>
+            <span class="text-xs text-slate-300 font-semibold bg-slate-900/80 px-2.5 py-0.5 rounded border border-slate-700" id="arenaActiveSheetName">
+              Sheet: Level 1
+            </span>
+          </div>
+          <div class="text-2xl sm:text-3xl font-black text-white mt-2" id="arenaStudentName">
+            No Active Speller
+          </div>
+          <div class="text-xs text-slate-300 mt-1 flex items-center gap-3">
+            <span><i class="fa-solid fa-school text-amber-400 mr-1"></i> Class/Section: <strong id="arenaStudentClass" class="text-white">--</strong></span>
+            <span><i class="fa-solid fa-user-check text-emerald-400 mr-1"></i> Turn <span id="arenaTurnInRound" class="text-white font-bold">1</span> of <span id="arenaTotalActiveInRound" class="text-white font-bold">0</span> this round</span>
+          </div>
+        </div>
+
+        <!-- Sheet Override Controls -->
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+          <div class="text-right sm:text-left">
+            <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">Active Round Sheet / Level</label>
+            <select id="arenaSheetSelector" onchange="manualSheetChange(this.value)" class="bg-slate-900 border border-amber-500/40 text-xs text-amber-300 font-bold rounded-lg px-3 py-2 focus:outline-none">
+              <!-- Dynamically populated -->
+            </select>
+          </div>
+          <button onclick="skipTurn()" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-300 rounded-lg transition-all self-end">
+            <i class="fa-solid fa-forward mr-1"></i> Skip Word
+          </button>
+        </div>
+      </div>
+
+      <!-- Target Word Judge Card (ALWAYS VISIBLE) -->
+      <div class="glass-card rounded-3xl p-6 sm:p-10 border-2 border-amber-500/40 relative overflow-hidden shadow-2xl shadow-amber-500/10 animate-pulse-subtle">
+        <div class="absolute top-4 right-4 bg-amber-400/10 text-amber-400 text-[11px] font-bold px-3 py-1 rounded-full border border-amber-400/30 flex items-center gap-1.5">
+          <i class="fa-solid fa-eye"></i> TARGET WORD (OFFICIAL JUDGE VIEW)
+        </div>
+
+        <!-- Prominent Large Target Word Display -->
+        <div class="text-center my-6">
+          <h2 id="arenaTargetWord" class="text-5xl sm:text-7xl font-black tracking-tight text-amber-400 drop-shadow-md select-all">
+            ---
+          </h2>
+          <p id="arenaPhonetic" class="text-lg sm:text-xl text-slate-300 font-mono-code mt-3">
+            /---/
+          </p>
+        </div>
+
+        <!-- Dual Audio Speech Buttons -->
+        <div class="flex flex-wrap items-center justify-center gap-3 my-6">
+          <button onclick="speakWord('en-US')" class="px-4 py-2 bg-indigo-600/30 hover:bg-indigo-600/50 border border-indigo-500/50 text-indigo-200 text-xs font-bold rounded-xl flex items-center gap-2 transition-all">
+            <i class="fa-solid fa-volume-high text-indigo-400"></i> US Pronunciation
+          </button>
+          <button onclick="speakWord('en-GB')" class="px-4 py-2 bg-purple-600/30 hover:bg-purple-600/50 border border-purple-500/50 text-purple-200 text-xs font-bold rounded-xl flex items-center gap-2 transition-all">
+            <i class="fa-solid fa-volume-high text-purple-400"></i> UK Pronunciation
+          </button>
+        </div>
+
+        <!-- Meaning & Example Sentence Display -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-8 pt-6 border-t border-slate-800">
+          <div class="bg-slate-950/80 p-4 rounded-2xl border border-slate-800">
+            <span class="text-[10px] font-bold text-amber-400 uppercase tracking-wider block mb-1">Definition / Meaning</span>
+            <p id="arenaMeaning" class="text-xs sm:text-sm text-slate-200 leading-relaxed italic">Upload word bank to see meaning.</p>
+          </div>
+          <div class="bg-slate-950/80 p-4 rounded-2xl border border-slate-800">
+            <span class="text-[10px] font-bold text-indigo-400 uppercase tracking-wider block mb-1">Example Sentence</span>
+            <p id="arenaSentence" class="text-xs sm:text-sm text-slate-200 leading-relaxed italic">Upload word bank to see sentence.</p>
+          </div>
+        </div>
+
+        <!-- Judge Decision Action Buttons -->
+        <div class="grid grid-cols-2 gap-4 sm:gap-6 mt-8">
+          <button onclick="judgeDecision(true)" class="py-4 sm:py-5 bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 text-slate-950 font-black text-base sm:text-lg rounded-2xl shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2 transition-all active:scale-95">
+            <i class="fa-solid fa-circle-check text-xl"></i> CORRECT / PASS
+          </button>
+          <button onclick="judgeDecision(false)" class="py-4 sm:py-5 bg-gradient-to-r from-rose-600 to-rose-500 hover:from-rose-500 hover:to-rose-400 text-white font-black text-base sm:text-lg rounded-2xl shadow-lg shadow-rose-600/25 flex items-center justify-center gap-2 transition-all active:scale-95">
+            <i class="fa-solid fa-circle-xmark text-xl"></i> INCORRECT (Disqualify)
+          </button>
+        </div>
+      </div>
+
+      <!-- Live Arena Turn Log -->
+      <div class="glass-card rounded-2xl p-4 border border-slate-800">
+        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3 flex items-center gap-2">
+          <i class="fa-solid fa-list-ul text-amber-400"></i> Round <span id="logRoundLabel">1</span> Turn History Log
+        </h4>
+        <div id="arenaTurnLog" class="space-y-2 max-h-48 overflow-y-auto text-xs font-mono-code text-slate-400 pr-2">
+          <p class="italic text-slate-600">Competition log will display speller results here...</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. RESULTS TAB -->
+    <section id="tab-results" class="hidden space-y-6">
+      <div class="glass-card p-6 rounded-2xl border border-slate-800 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h3 class="text-lg font-bold text-white">Competition Results & Export</h3>
+          <p class="text-xs text-slate-400">View round breakdown, remaining active spellers, and export competition reports.</p>
+        </div>
+        <button onclick="exportResultsCSV()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs rounded-xl flex items-center gap-2 transition-all">
+          <i class="fa-solid fa-file-csv"></i> Export Results CSV
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- Active Qualified Spellers List -->
+        <div class="glass-card-emerald p-5 rounded-2xl">
+          <h4 class="font-bold text-emerald-400 text-sm mb-3 flex items-center justify-between">
+            <span><i class="fa-solid fa-circle-check mr-1.5"></i> Qualified Spellers</span>
+            <span class="text-xs bg-emerald-500/20 text-emerald-300 px-2.5 py-0.5 rounded-full" id="resultsQualifiedCount">0</span>
+          </h4>
+          <div id="resultsQualifiedList" class="space-y-2 max-h-80 overflow-y-auto text-xs pr-1">
+            <p class="text-slate-500 italic">No spellers qualified yet.</p>
+          </div>
+        </div>
+
+        <!-- Disqualified Spellers List -->
+        <div class="glass-card p-5 rounded-2xl border border-rose-500/30">
+          <h4 class="font-bold text-rose-400 text-sm mb-3 flex items-center justify-between">
+            <span><i class="fa-solid fa-circle-xmark mr-1.5"></i> Disqualified Spellers</span>
+            <span class="text-xs bg-rose-500/20 text-rose-300 px-2.5 py-0.5 rounded-full" id="resultsDisqualifiedCount">0</span>
+          </h4>
+          <div id="resultsDisqualifiedList" class="space-y-2 max-h-80 overflow-y-auto text-xs pr-1">
+            <p class="text-slate-500 italic">No spellers disqualified yet.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 1. NON-BLOCKING FILE PARSING PROGRESS MODAL -->
+  <div id="progressModal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 max-w-md w-full text-center space-y-4 shadow-2xl">
+      <div class="w-14 h-14 border-4 border-amber-500 border-t-transparent rounded-full animate-spin mx-auto"></div>
+      <h3 id="progressTitle" class="text-lg font-bold text-white">Reading Competition File...</h3>
+      <p id="progressText" class="text-xs text-slate-400">Parsing sheets and data without freezing browser...</p>
+      <div class="w-full bg-slate-950 h-2.5 rounded-full overflow-hidden border border-slate-800">
+        <div id="progressBar" class="bg-gradient-to-r from-amber-500 to-amber-300 h-full w-0 transition-all duration-200"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. END OF ROUND SUMMARY MODAL -->
+  <div id="roundSummaryModal" class="fixed inset-0 bg-slate-950/95 backdrop-blur-lg z-50 hidden flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-slate-900 border-2 border-amber-500/40 rounded-3xl p-6 sm:p-8 max-w-2xl w-full space-y-6 shadow-2xl my-8">
+      
+      <div class="text-center">
+        <span class="text-xs font-black uppercase tracking-widest text-amber-400 bg-amber-500/10 px-3 py-1 rounded-full border border-amber-500/30">
+          Round <span id="summaryModalRoundNum">1</span> Finished
+        </span>
+        <h2 class="text-2xl sm:text-3xl font-black text-white mt-3">Round Completion Summary</h2>
+        <p class="text-xs text-slate-400 mt-1">All active spellers have completed their words for Round <span id="summaryModalRoundSub">1</span>.</p>
+      </div>
+
+      <!-- Key Metrics Row -->
+      <div class="grid grid-cols-3 gap-3 text-center">
+        <div class="bg-emerald-950/40 border border-emerald-500/30 p-3 rounded-xl">
+          <div class="text-2xl font-black text-emerald-400" id="summaryQualifiedCount">0</div>
+          <div class="text-[10px] text-slate-300 uppercase font-bold mt-0.5">Advanced</div>
+        </div>
+        <div class="bg-rose-950/40 border border-rose-500/30 p-3 rounded-xl">
+          <div class="text-2xl font-black text-rose-400" id="summaryDisqualifiedCount">0</div>
+          <div class="text-[10px] text-slate-300 uppercase font-bold mt-0.5">Disqualified</div>
+        </div>
+        <div class="bg-indigo-950/40 border border-indigo-500/30 p-3 rounded-xl">
+          <div class="text-2xl font-black text-indigo-400" id="summaryTotalActive">0</div>
+          <div class="text-[10px] text-slate-300 uppercase font-bold mt-0.5">Total Remaining</div>
+        </div>
+      </div>
+
+      <!-- Spellers Breakdown Lists -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+        <!-- Advanced Spellers List -->
+        <div class="bg-slate-950/80 p-4 rounded-xl border border-slate-800">
+          <h4 class="font-bold text-emerald-400 mb-2 flex items-center justify-between">
+            <span><i class="fa-solid fa-check mr-1"></i> Advanced Spellers</span>
+          </h4>
+          <div id="summaryQualifiedList" class="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+
+        <!-- Disqualified Spellers List -->
+        <div class="bg-slate-950/80 p-4 rounded-xl border border-slate-800">
+          <h4 class="font-bold text-rose-400 mb-2 flex items-center justify-between">
+            <span><i class="fa-solid fa-xmark mr-1"></i> Disqualified in Round <span id="summaryDisqRoundLabel">1</span></span>
+          </h4>
+          <div id="summaryDisqualifiedList" class="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Next Sheet Information Banner -->
+      <div class="bg-amber-500/10 border border-amber-500/30 p-3.5 rounded-xl flex items-center justify-between gap-3 text-xs">
+        <div class="flex items-center gap-2">
+          <i class="fa-solid fa-layer-group text-amber-400 text-lg"></i>
+          <div>
+            <div class="font-bold text-amber-300">Automatic Sheet Progression</div>
+            <div class="text-[11px] text-slate-400">Next Round will automatically use Sheet: <strong id="summaryNextSheetName" class="text-white">Level 2</strong></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-3 pt-2">
+        <button onclick="proceedToNextRound()" class="w-full sm:w-auto px-6 py-3.5 bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-black text-sm rounded-xl shadow-lg shadow-amber-500/20 transition-all active:scale-95">
+          PROCEED TO ROUND <span id="summaryNextRoundBtnNum">2</span> <i class="fa-solid fa-arrow-right ml-1"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. CHAMPION CELEBRATION MODAL -->
+  <div id="championModal" class="fixed inset-0 bg-slate-950/95 backdrop-blur-xl z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-gradient-to-b from-amber-950/80 via-slate-900 to-slate-950 border-2 border-amber-400 rounded-3xl p-8 max-w-lg w-full text-center space-y-6 shadow-2xl relative overflow-hidden">
+      
+      <div class="inline-block bg-amber-400 text-slate-950 p-4 rounded-full text-3xl shadow-xl shadow-amber-400/30">
+        <i class="fa-solid fa-crown"></i>
+      </div>
+
+      <div>
+        <span class="text-xs font-black uppercase tracking-widest text-amber-400">SPELLING BEE CHAMPION</span>
+        <h2 id="championName" class="text-3xl sm:text-4xl font-black text-white mt-2">Champion Name</h2>
+        <p id="championClass" class="text-sm font-semibold text-amber-300/90 mt-1">Class / Section</p>
+      </div>
+
+      <div class="bg-slate-950/80 p-4 rounded-2xl border border-amber-500/30 text-xs text-slate-300 space-y-1">
+        <div>Total Rounds Survived: <strong id="championRounds" class="text-amber-400">0</strong></div>
+        <div>Total Correct Spellings: <strong id="championCorrect" class="text-emerald-400">0</strong></div>
+      </div>
+
+      <div class="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
+        <button onclick="closeChampionModal()" class="w-full px-5 py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs rounded-xl shadow-lg transition-all">
+          <i class="fa-solid fa-trophy mr-1"></i> VIEW FINAL RESULTS
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. CUSTOM NOTIFICATION MODAL (REPLACES ALERT) -->
+  <div id="customAlertModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 max-w-md w-full space-y-4 shadow-2xl">
+      <div class="flex items-center gap-3 text-amber-400 font-bold text-base" id="customAlertTitle">
+        <i class="fa-solid fa-circle-info text-xl"></i> System Message
+      </div>
+      <p id="customAlertMessage" class="text-xs sm:text-sm text-slate-300 leading-relaxed"></p>
+      <div class="text-right">
+        <button onclick="closeCustomAlert()" class="px-5 py-2 bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs rounded-lg transition-all">
+          OK
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // State Management
+    let state = {
+      wordSheets: [], // Array of { sheetName, words: [{ word, pron, meaning, sentence, used }] }
+      students: [],   // Array of { id, name, className, status: 'active'|'disqualified', history: [], roundsPassed: 0 }
+      round: 1,
+      currentSheetIndex: 0,
+      studentTurnIndex: 0, // Index within active students list for current round
+      currentRoundLog: [] // Log of turns in current round
+    };
+
+    // Custom Alert Helper (Replaces alert)
+    function showAlert(title, message) {
+      document.getElementById('customAlertTitle').innerHTML = `<i class="fa-solid fa-circle-info text-xl"></i> ${title}`;
+      document.getElementById('customAlertMessage').innerText = message;
+      document.getElementById('customAlertModal').classList.remove('hidden');
+    }
+
+    function closeCustomAlert() {
+      document.getElementById('customAlertModal').classList.add('hidden');
+    }
+
+    function switchTab(tabId) {
+      ['setup', 'words', 'students', 'arena', 'results'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.add('hidden');
+        document.getElementById(`nav-${t}`).className = "px-3 sm:px-4 py-1.5 rounded-lg font-medium transition-all text-slate-400 hover:text-white";
+      });
+      document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+      document.getElementById(`nav-${tabId}`).className = "px-3 sm:px-4 py-1.5 rounded-lg font-medium transition-all text-amber-400 bg-slate-800 shadow";
+
+      if (tabId === 'words') renderWordsTable();
+      if (tabId === 'students') renderStudentsTable();
+      if (tabId === 'arena') loadArenaTurn();
+      if (tabId === 'results') renderResultsTab();
+    }
+
+    function showProgress(title, text, percent = 0) {
+      document.getElementById('progressTitle').innerText = title;
+      document.getElementById('progressText').innerText = text;
+      document.getElementById('progressBar').style.width = `${percent}%`;
+      document.getElementById('progressModal').classList.remove('hidden');
+    }
+
+    function updateProgress(text, percent) {
+      document.getElementById('progressText').innerText = text;
+      document.getElementById('progressBar').style.width = `${percent}%`;
+    }
+
+    function hideProgress() {
+      document.getElementById('progressModal').classList.add('hidden');
+    }
+
+    async function handleWordFileUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      showProgress("Reading Word Bank", "Opening file payload...", 5);
+      await new Promise(r => setTimeout(r, 20));
+
+      try {
+        const buffer = await file.arrayBuffer();
+        
+        // Fast non-blocking dense mode read
+        const workbook = XLSX.read(buffer, {
+          type: 'array',
+          dense: true,
+          cellFormula: false,
+          cellHTML: false,
+          cellStyles: false,
+          cellText: false,
+          cellDates: false
+        });
+
+        state.wordSheets = [];
+        const sheetNames = workbook.SheetNames;
+
+        for (let i = 0; i < sheetNames.length; i++) {
+          const sheetName = sheetNames[i];
+          const percent = Math.round(((i + 1) / sheetNames.length) * 100);
+          updateProgress(`Processing sheet ${i + 1} of ${sheetNames.length} (${sheetName})...`, percent);
+          
+          // Non-blocking yield to keep UI responsive
+          await new Promise(r => setTimeout(r, 0));
+
+          const sheet = workbook.Sheets[sheetName];
+          if (!sheet) continue;
+
+          const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
+          if (!rows || rows.length === 0) continue;
+
+          let colMap = { word: -1, pron: -1, meaning: -1, sentence: -1 };
+          let headerIdx = -1;
+
+          // Search top 5 rows for column header
+          for (let r = 0; r < Math.min(rows.length, 5); r++) {
+            const rowStr = rows[r].map(c => String(c).toLowerCase()).join(" ");
+            if (rowStr.includes("word") || rowStr.includes("spelling")) {
+              headerIdx = r;
+              rows[r].forEach((cellVal, cIdx) => {
+                const val = String(cellVal).toLowerCase().trim();
+                if (val.includes("word") || val.includes("spelling")) colMap.word = cIdx;
+                else if (val.includes("pron") || val.includes("phonetic")) colMap.pron = cIdx;
+                else if (val.includes("meaning") || val.includes("def")) colMap.meaning = cIdx;
+                else if (val.includes("sentence") || val.includes("example")) colMap.sentence = cIdx;
+              });
+              break;
+            }
+          }
+
+          if (colMap.word === -1) colMap.word = 2; // Default fallback to column 3
+
+          let parsedWords = [];
+          for (let r = (headerIdx !== -1 ? headerIdx + 1 : 0); r < rows.length; r++) {
+            const row = rows[r];
+            if (!row || !row[colMap.word]) continue;
+
+            const wordVal = String(row[colMap.word]).trim();
+            if (!wordVal || wordVal.toLowerCase() === "word" || wordVal.toLowerCase() === "names") continue;
+
+            parsedWords.push({
+              word: wordVal,
+              pronunciation: colMap.pron !== -1 && row[colMap.pron] ? String(row[colMap.pron]).trim() : "",
+              meaning: colMap.meaning !== -1 && row[colMap.meaning] ? String(row[colMap.meaning]).trim() : "",
+              sentence: colMap.sentence !== -1 && row[colMap.sentence] ? String(row[colMap.sentence]).trim() : "",
+              sheet: sheetName,
+              used: false
+            });
+          }
+
+          if (parsedWords.length > 0) {
+            state.wordSheets.push({
+              sheetName: sheetName,
+              words: parsedWords
+            });
+          }
+        }
+
+        hideProgress();
+        updateStats();
+        populateSheetSelectors();
+        const totalWordCount = state.wordSheets.reduce((sum, s) => sum + s.words.length, 0);
+        showAlert("Word Bank Loaded", `Successfully imported ${totalWordCount} words across ${state.wordSheets.length} sheet levels!`);
+      } catch (err) {
+        hideProgress();
+        showAlert("Parse Error", "Could not read word bank file: " + err.message);
+      }
+    }
+
+    // Keywords for filtering out header/section banner rows from student files
+    const HEADER_KEYWORDS = ['sl', 'sl.no', 'sl no', 's.no', 's.n', 'roll', 'roll.no', 'roll no', 'name', 'student name', 'candidate name', 'names', 'class', 'sec', 'section', 'grade', 'std', 'standard', 'house', 'river', 'school', 'status'];
+    const BANNER_KEYWORDS = ['class', 'grade', 'std', 'standard', 'section', 'stream', 'cauvery', 'ganga', 'yamuna', 'godavari', 'krishna', 'narmada', 'tapti', 'house', 'river', 'category', 'group', 'division'];
+
+    function isHeaderRow(rowCells) {
+      const rowStr = rowCells.map(c => String(c || '').toLowerCase().trim()).join(' ');
+      return rowStr.includes('student name') || rowStr.includes('name of student') || rowStr.includes('sl no') || (rowStr.includes('name') && rowStr.includes('class'));
+    }
+
+    function isBannerRow(rowCells) {
+      const nonEmpty = rowCells.map(c => String(c || '').trim()).filter(c => c.length > 0);
+      if (nonEmpty.length === 0) return false;
+
+      const fullStr = nonEmpty.join(' ').toLowerCase();
+
+      // If banner row contains 'class 9', 'grade 6', 'section a', or river section titles
+      if (nonEmpty.length <= 3) {
+        if (BANNER_KEYWORDS.some(kw => fullStr.includes(kw))) return true;
+        if (/^(class|grade|std|section|\d+[\s\-_]*(cauvery|ganga|yamuna|godavari|krishna|narmada|tapti|[a-z]))/i.test(fullStr)) return true;
+      }
+
+      if (/^(class|grade|std|section)\s+\d+/i.test(fullStr)) return true;
+
+      return false;
+    }
+
+    async function handleStudentFileUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      showProgress("Reading Student Roster", "Parsing speller details...", 10);
+      await new Promise(r => setTimeout(r, 20));
+
+      try {
+        const buffer = await file.arrayBuffer();
+        const workbook = XLSX.read(buffer, { type: 'array', dense: true });
+        
+        state.students = [];
+
+        for (let sIdx = 0; sIdx < workbook.SheetNames.length; sIdx++) {
+          const sheetName = workbook.SheetNames[sIdx];
+          const sheet = workbook.Sheets[sheetName];
+          if (!sheet) continue;
+
+          const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
+          if (!rows || rows.length === 0) continue;
+
+          let currentContextSection = sheetName; // Default context is sheet name
+          let nameColIdx = -1;
+          let classColIdx = -1;
+
+          for (let r = 0; r < rows.length; r++) {
+            const row = rows[r];
+            if (!row || row.length === 0) continue;
+
+            const rowTextCells = row.map(c => String(c || '').trim());
+            const nonEmptyCells = rowTextCells.filter(c => c.length > 0);
+            if (nonEmptyCells.length === 0) continue;
+
+            // Check if Header Row
+            if (isHeaderRow(rowTextCells)) {
+              rowTextCells.forEach((cellVal, cIdx) => {
+                const cVal = cellVal.toLowerCase();
+                if (cVal.includes('name') && !cVal.includes('school') && nameColIdx === -1) nameColIdx = cIdx;
+                if ((cVal.includes('class') || cVal.includes('sec') || cVal.includes('grade')) && classColIdx === -1) classColIdx = cIdx;
+              });
+              continue;
+            }
+
+            // Check if Section Banner Row (e.g., 'CLASS 9 - CAUVERY')
+            if (isBannerRow(rowTextCells)) {
+              currentContextSection = nonEmptyCells.join(' ').replace(/^(class|grade|std|section)\s*/i, '').trim();
+              continue;
+            }
+
+            // Extract Student Name candidate
+            let studentName = "";
+            let studentClass = "";
+
+            if (nameColIdx !== -1 && row[nameColIdx]) {
+              studentName = String(row[nameColIdx]).trim();
+            } else {
+              // Find first non-numeric cell that isn't a header keyword
+              for (let cell of rowTextCells) {
+                if (/^\d+$/.test(cell)) continue; // Skip serial numbers
+                const cleanCell = cell.toLowerCase();
+                if (HEADER_KEYWORDS.includes(cleanCell) || BANNER_KEYWORDS.includes(cleanCell)) continue;
+                if (cell.length >= 2) {
+                  studentName = cell;
+                  break;
+                }
+              }
+            }
+
+            if (classColIdx !== -1 && row[classColIdx]) {
+              studentClass = String(row[classColIdx]).trim();
+            } else {
+              studentClass = currentContextSection;
+            }
+
+            // Filter out remaining header/banner keywords
+            const lowerName = studentName.toLowerCase();
+            if (!studentName || HEADER_KEYWORDS.includes(lowerName) || BANNER_KEYWORDS.includes(lowerName) || /^class\s+\d+/i.test(lowerName)) {
+              continue;
+            }
+
+            state.students.push({
+              id: 'std_' + Math.random().toString(36).substr(2, 9),
+              name: studentName,
+              className: studentClass || "General",
+              status: 'active',
+              history: [],
+              roundsPassed: 0
+            });
+          }
+        }
+
+        hideProgress();
+        updateStats();
+        showAlert("Roster Loaded", `Successfully registered ${state.students.length} spellers!`);
+      } catch (err) {
+        hideProgress();
+        showAlert("Roster Error", "Could not parse speller roster: " + err.message);
+      }
+    }
+
+    function updateStats() {
+      const totalWords = state.wordSheets.reduce((sum, s) => sum + s.words.length, 0);
+      const activeStudents = state.students.filter(s => s.status === 'active').length;
+
+      document.getElementById('stat-words').innerText = totalWords;
+      document.getElementById('stat-students').innerText = activeStudents;
+      document.getElementById('stat-sheets').innerText = state.wordSheets.length;
+      document.getElementById('count-words').innerText = totalWords;
+      document.getElementById('count-students').innerText = state.students.length;
+    }
+
+    function populateSheetSelectors() {
+      const filterSelect = document.getElementById('sheetFilterSelect');
+      const arenaSelect = document.getElementById('arenaSheetSelector');
+
+      filterSelect.innerHTML = '<option value="ALL">All Sheets / Levels</option>';
+      arenaSelect.innerHTML = '';
+
+      state.wordSheets.forEach((s, idx) => {
+        filterSelect.innerHTML += `<option value="${s.sheetName}">Sheet: ${s.sheetName}</option>`;
+        arenaSelect.innerHTML += `<option value="${idx}">Round Sheet: ${s.sheetName}</option>`;
+      });
+
+      if (state.wordSheets.length > 0) {
+        arenaSelect.value = state.currentSheetIndex;
+      }
+    }
+
+    let wordTablePage = 1;
+    const wordPageSize = 25;
+
+    function renderWordsTable() {
+      const tbody = document.getElementById('wordsTableBody');
+      const search = document.getElementById('wordSearchInput').value.toLowerCase();
+      const sheetFilter = document.getElementById('sheetFilterSelect').value;
+
+      let allWords = [];
+      state.wordSheets.forEach(s => {
+        if (sheetFilter === 'ALL' || s.sheetName === sheetFilter) {
+          allWords.push(...s.words);
+        }
+      });
+
+      let filtered = allWords.filter(w => {
+        return w.word.toLowerCase().includes(search) || w.meaning.toLowerCase().includes(search) || w.pronunciation.toLowerCase().includes(search);
+      });
+
+      const totalPages = Math.max(1, Math.ceil(filtered.length / wordPageSize));
+      if (wordTablePage > totalPages) wordTablePage = totalPages;
+
+      const startIdx = (wordTablePage - 1) * wordPageSize;
+      const pageItems = filtered.slice(startIdx, startIdx + wordPageSize);
+
+      document.getElementById('wordsPaginationInfo').innerText = `Showing ${pageItems.length} of ${filtered.length} words`;
+      document.getElementById('pageIndicator').innerText = `Page ${wordTablePage} of ${totalPages}`;
+      document.getElementById('btnPrevPage').disabled = wordTablePage <= 1;
+      document.getElementById('btnNextPage').disabled = wordTablePage >= totalPages;
+
+      if (pageItems.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-8 text-slate-500">No words match filter.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = pageItems.map((item, idx) => `
+        <tr class="hover:bg-slate-900/50 transition-colors">
+          <td class="py-2.5 px-4 font-mono-code text-slate-500">${startIdx + idx + 1}</td>
+          <td class="py-2.5 px-4 font-bold text-amber-400">${item.word}</td>
+          <td class="py-2.5 px-4 font-mono-code text-slate-400">${item.pronunciation ? '/' + item.pronunciation + '/' : '---'}</td>
+          <td class="py-2.5 px-4 max-w-xs truncate text-slate-300" title="${item.meaning}">${item.meaning || '---'}</td>
+          <td class="py-2.5 px-4 max-w-xs truncate text-slate-400" title="${item.sentence}">${item.sentence || '---'}</td>
+          <td class="py-2.5 px-4 text-xs font-semibold text-slate-400"><span class="bg-slate-800 px-2 py-0.5 rounded">${item.sheet}</span></td>
+        </tr>
+      `).join('');
+    }
+
+    function changeWordPage(delta) {
+      wordTablePage += delta;
+      renderWordsTable();
+    }
+
+    function renderStudentsTable() {
+      const tbody = document.getElementById('studentsTableBody');
+      const activeCount = state.students.filter(s => s.status === 'active').length;
+      const disqCount = state.students.filter(s => s.status === 'disqualified').length;
+
+      document.getElementById('activeStudentCount').innerText = `Active: ${activeCount} | Disqualified: ${disqCount}`;
+
+      if (state.students.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-8 text-slate-500">No spellers registered yet.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = state.students.map((student, idx) => `
+        <tr class="hover:bg-slate-900/50 transition-colors">
+          <td class="py-2.5 px-4 font-mono-code text-slate-500">${idx + 1}</td>
+          <td class="py-2.5 px-4 font-bold text-white">${student.name}</td>
+          <td class="py-2.5 px-4 text-slate-300"><span class="bg-indigo-950/60 border border-indigo-800/50 text-indigo-300 px-2 py-0.5 rounded text-[11px] font-semibold">${student.className}</span></td>
+          <td class="py-2.5 px-4">
+            ${student.status === 'active' 
+              ? `<span class="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded text-[10px] font-bold uppercase">Active</span>`
+              : `<span class="bg-rose-500/10 text-rose-400 border border-rose-500/20 px-2 py-0.5 rounded text-[10px] font-bold uppercase">Disqualified</span>`}
+          </td>
+          <td class="py-2.5 px-4 font-bold text-amber-400">${student.roundsPassed}</td>
+          <td class="py-2.5 px-4 text-right">
+            <button onclick="toggleStudentStatus('${student.id}')" class="text-xs text-slate-400 hover:text-rose-400 transition-colors">
+              <i class="fa-solid fa-ban mr-1"></i> ${student.status === 'active' ? 'Disqualify' : 'Re-instate'}
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function toggleStudentStatus(id) {
+      const student = state.students.find(s => s.id === id);
+      if (student) {
+        student.status = student.status === 'active' ? 'disqualified' : 'active';
+        renderStudentsTable();
+        updateStats();
+      }
+    }
+
+    function showAddStudentModal() {
+      const name = prompt("Enter Student Name:");
+      if (!name) return;
+      const className = prompt("Enter Class/Section (e.g. 9-Cauvery):") || "General";
+      
+      state.students.push({
+        id: 'std_' + Math.random().toString(36).substr(2, 9),
+        name: name.trim(),
+        className: className.trim(),
+        status: 'active',
+        history: [],
+        roundsPassed: 0
+      });
+      renderStudentsTable();
+      updateStats();
+    }
+
+    function startArenaView() {
+      if (state.wordSheets.length === 0) {
+        showAlert("No Words Uploaded", "Please upload a word bank file before launching the Judge Arena.");
+        return;
+      }
+      if (state.students.length === 0) {
+        showAlert("No Spellers Uploaded", "Please upload a student roster file before launching the Judge Arena.");
+        return;
+      }
+      switchTab('arena');
+    }
+
+    function getCurrentRoundActiveStudents() {
+      return state.students.filter(s => s.status === 'active');
+    }
+
+    function getActiveWordSheet() {
+      if (state.wordSheets.length === 0) return null;
+      // Map Round 1 -> Sheet 0, Round 2 -> Sheet 1, etc.
+      let idx = state.currentSheetIndex;
+      if (idx >= state.wordSheets.length) idx = state.wordSheets.length - 1;
+      return state.wordSheets[idx];
+    }
+
+    // Holds the word currently on screen so it stays stable until the judge decides
+    let currentWordObj = null;
+
+    function getNextUnusedWord() {
+      const currentSheet = getActiveWordSheet();
+      if (!currentSheet || currentSheet.words.length === 0) return null;
+
+      // Keep the same word on screen until it has been judged/skipped
+      if (currentWordObj && !currentWordObj.used && currentSheet.words.includes(currentWordObj)) {
+        return currentWordObj;
+      }
+
+      let pool = currentSheet.words.filter(w => !w.used);
+      if (pool.length === 0) {
+        // All words used in this sheet: reset and reshuffle
+        const lastWord = currentWordObj;
+        currentSheet.words.forEach(w => w.used = false);
+        pool = currentSheet.words.filter(w => w !== lastWord);
+        if (pool.length === 0) pool = currentSheet.words;
+      }
+
+      // Pick a random unused word
+      currentWordObj = pool[Math.floor(Math.random() * pool.length)];
+      return currentWordObj;
+    }
+
+    function loadArenaTurn() {
+      const activeStudents = getCurrentRoundActiveStudents();
+      const currentSheet = getActiveWordSheet();
+
+      document.getElementById('arenaRoundNumber').innerText = state.round;
+      document.getElementById('logRoundLabel').innerText = state.round;
+      document.getElementById('arenaActiveSheetName').innerText = currentSheet ? `Sheet: ${currentSheet.sheetName}` : 'No Sheet';
+      document.getElementById('arenaSheetSelector').value = state.currentSheetIndex;
+
+      if (activeStudents.length === 0) {
+        document.getElementById('arenaStudentName').innerText = "No Active Spellers";
+        document.getElementById('arenaStudentClass').innerText = "--";
+        document.getElementById('arenaTurnInRound').innerText = "0";
+        document.getElementById('arenaTotalActiveInRound').innerText = "0";
+        document.getElementById('arenaTargetWord').innerText = "COMPETITION FINISHED";
+        document.getElementById('arenaPhonetic').innerText = "";
+        document.getElementById('arenaMeaning').innerText = "All turns complete.";
+        document.getElementById('arenaSentence').innerText = "";
+        return;
+      }
+
+      if (state.studentTurnIndex >= activeStudents.length) {
+        state.studentTurnIndex = 0;
+      }
+
+      const currentStudent = activeStudents[state.studentTurnIndex];
+      const targetWordObj = getNextUnusedWord();
+
+      document.getElementById('arenaStudentName').innerText = currentStudent.name;
+      document.getElementById('arenaStudentClass').innerText = currentStudent.className;
+      document.getElementById('arenaTurnInRound').innerText = state.studentTurnIndex + 1;
+      document.getElementById('arenaTotalActiveInRound').innerText = activeStudents.length;
+
+      if (targetWordObj) {
+        document.getElementById('arenaTargetWord').innerText = targetWordObj.word;
+        document.getElementById('arenaPhonetic').innerText = targetWordObj.pronunciation ? `/${targetWordObj.pronunciation}/` : '';
+        document.getElementById('arenaMeaning').innerText = targetWordObj.meaning || 'No definition provided in uploaded bank.';
+        document.getElementById('arenaSentence').innerText = targetWordObj.sentence || 'No example sentence provided in uploaded bank.';
+      }
+    }
+
+    function manualSheetChange(sheetIdx) {
+      state.currentSheetIndex = parseInt(sheetIdx);
+      loadArenaTurn();
+    }
+
+    // Global array to store voices safely
+    let availableVoices = [];
+
+    // Force load voices
+    function loadVoices() {
+      availableVoices = window.speechSynthesis.getVoices();
+    }
+
+    function speakWord(lang) {
+      const wordText = document.getElementById('arenaTargetWord').innerText.trim();
+      if (!wordText || wordText.includes("---") || wordText.includes("FINISH")) return;
+
+      window.speechSynthesis.cancel();
+      
+      // Assign the utterance to a global variable (window.currentUtterance) to prevent 
+      // the browser's garbage collector from deleting it before the audio finishes.
+      window.currentUtterance = new SpeechSynthesisUtterance(wordText);
+      window.currentUtterance.rate = 0.82;
+
+      // Ensure voices are loaded if the array is empty
+      if (availableVoices.length === 0) {
+        loadVoices();
+      }
+
+      const normalizedLang = lang.toLowerCase();
+      
+      // 1. Filter voices using a case-insensitive and standardized format (e.g. converting 'en_US' to 'en-us')
+      let matchingVoices = availableVoices.filter(v => 
+        v.lang.toLowerCase().replace('_', '-').includes(normalizedLang)
+      );
+
+      let matchingVoice = null;
+      if (matchingVoices.length > 0) {
+        // Prioritize local system voices or distinct Google voices if available
+        matchingVoice = matchingVoices.find(v => v.name.includes('Google') || v.localService) || matchingVoices[0];
+      }
+
+      // 2. Broad fallback matching by checking standard voice names if strict language match failed
+      if (!matchingVoice) {
+        if (lang === 'en-US') {
+          matchingVoice = availableVoices.find(v => /us|american|zira|mark|samantha/i.test(v.name));
+        } else if (lang === 'en-GB') {
+          matchingVoice = availableVoices.find(v => /uk|british|george|hazel|daniel|serena/i.test(v.name));
+        }
+      }
+
+      // Apply the matched voice
+      if (matchingVoice) {
+        window.currentUtterance.voice = matchingVoice;
+        window.currentUtterance.lang = matchingVoice.lang; // Use the exact language code of the matched voice
+      } else {
+        // Ultimate fallback
+        window.currentUtterance.lang = lang;
+      }
+
+      window.speechSynthesis.speak(window.currentUtterance);
+    }
+
+    function judgeDecision(isCorrect) {
+      const activeStudents = getCurrentRoundActiveStudents();
+      if (activeStudents.length === 0) return;
+
+      const currentStudent = activeStudents[state.studentTurnIndex];
+      const targetWordObj = getNextUnusedWord();
+      if (!targetWordObj) return;
+
+      targetWordObj.used = true;
+
+      const turnRecord = {
+        round: state.round,
+        studentId: currentStudent.id,
+        studentName: currentStudent.name,
+        className: currentStudent.className,
+        word: targetWordObj.word,
+        passed: isCorrect,
+        timestamp: new Date().toLocaleTimeString()
+      };
+
+      currentStudent.history.push(turnRecord);
+      state.currentRoundLog.unshift(turnRecord);
+
+      const logContainer = document.getElementById('arenaTurnLog');
+
+      if (isCorrect) {
+        currentStudent.roundsPassed++;
+        logContainer.innerHTML = `<div class="text-emerald-400 py-0.5"><i class="fa-solid fa-check mr-1"></i> [${turnRecord.timestamp}] <b>${currentStudent.name}</b> (${currentStudent.className}) spelled <b>"${targetWordObj.word}"</b> CORRECTLY!</div>` + logContainer.innerHTML;
+        state.studentTurnIndex++;
+      } else {
+        currentStudent.status = 'disqualified';
+        logContainer.innerHTML = `<div class="text-rose-400 py-0.5"><i class="fa-solid fa-xmark mr-1"></i> [${turnRecord.timestamp}] <b>${currentStudent.name}</b> (${currentStudent.className}) MISSPELLED <b>"${targetWordObj.word}"</b> (Disqualified).</div>` + logContainer.innerHTML;
+        // Do not increment studentTurnIndex as current student is removed from active list
+      }
+
+      updateStats();
+
+      // Check if Round is Complete (All active students in this round have taken 1 turn)
+      const remainingActive = getCurrentRoundActiveStudents();
+      if (state.studentTurnIndex >= remainingActive.length || remainingActive.length === 0) {
+        checkEndOfRound();
+      } else {
+        loadArenaTurn();
+      }
+    }
+
+    function skipTurn() {
+      const targetWordObj = getNextUnusedWord();
+      if (targetWordObj) targetWordObj.used = true;
+      loadArenaTurn();
+    }
+
+    function checkEndOfRound() {
+      const roundTurns = state.currentRoundLog.filter(l => l.round === state.round);
+      const passedInRound = roundTurns.filter(l => l.passed);
+      const disqInRound = roundTurns.filter(l => !l.passed);
+      const remainingActive = getCurrentRoundActiveStudents();
+
+      // If only 1 speller remains active overall, declare Champion!
+      if (remainingActive.length === 1) {
+        showChampionCelebration(remainingActive[0]);
+        return;
+      }
+
+      // Populate End of Round Summary Modal
+      document.getElementById('summaryModalRoundNum').innerText = state.round;
+      document.getElementById('summaryModalRoundSub').innerText = state.round;
+      document.getElementById('summaryDisqRoundLabel').innerText = state.round;
+      document.getElementById('summaryQualifiedCount').innerText = passedInRound.length;
+      document.getElementById('summaryDisqualifiedCount').innerText = disqInRound.length;
+      document.getElementById('summaryTotalActive').innerText = remainingActive.length;
+
+      // Render Advanced Spellers List
+      const qList = document.getElementById('summaryQualifiedList');
+      if (passedInRound.length === 0) {
+        qList.innerHTML = `<div class="text-slate-500 italic">None advanced in this round.</div>`;
+      } else {
+        qList.innerHTML = passedInRound.map(s => `
+          <div class="flex items-center justify-between bg-emerald-950/30 p-2 rounded border border-emerald-500/20">
+            <span class="font-bold text-emerald-300">${s.studentName}</span>
+            <span class="text-[10px] text-slate-400 bg-slate-900 px-1.5 py-0.5 rounded">${s.className}</span>
+          </div>
+        `).join('');
+      }
+
+      // Render Disqualified Spellers List
+      const dList = document.getElementById('summaryDisqualifiedList');
+      if (disqInRound.length === 0) {
+        dList.innerHTML = `<div class="text-slate-500 italic">No spellers disqualified in this round.</div>`;
+      } else {
+        dList.innerHTML = disqInRound.map(s => `
+          <div class="flex items-center justify-between bg-rose-950/30 p-2 rounded border border-rose-500/20">
+            <div>
+              <span class="font-bold text-rose-300">${s.studentName}</span>
+              <span class="text-[10px] text-slate-400 ml-1">(${s.className})</span>
+            </div>
+            <span class="text-[10px] font-mono-code text-rose-400">Word: ${s.word}</span>
+          </div>
+        `).join('');
+      }
+
+      // Automatic Sheet Progression calculation
+      let nextSheetIdx = state.currentSheetIndex + 1;
+      if (nextSheetIdx >= state.wordSheets.length) nextSheetIdx = state.wordSheets.length - 1;
+      const nextSheetObj = state.wordSheets[nextSheetIdx];
+
+      document.getElementById('summaryNextSheetName').innerText = nextSheetObj ? nextSheetObj.sheetName : 'Same Sheet';
+      document.getElementById('summaryNextRoundBtnNum').innerText = state.round + 1;
+
+      document.getElementById('roundSummaryModal').classList.remove('hidden');
+    }
+
+    function proceedToNextRound() {
+      document.getElementById('roundSummaryModal').classList.add('hidden');
+      
+      state.round++;
+      // Auto advance to next sheet for next round
+      if (state.currentSheetIndex + 1 < state.wordSheets.length) {
+        state.currentSheetIndex++;
+      }
+      state.studentTurnIndex = 0;
+      
+      loadArenaTurn();
+    }
+
+    function showChampionCelebration(winner) {
+      document.getElementById('championName').innerText = winner.name;
+      document.getElementById('championClass').innerText = `Class / Section: ${winner.className}`;
+      document.getElementById('championRounds').innerText = winner.roundsPassed;
+      document.getElementById('championCorrect').innerText = winner.roundsPassed;
+
+      document.getElementById('championModal').classList.remove('hidden');
+
+      // Trigger Confetti Explosion
+      try {
+        confetti({
+          particleCount: 150,
+          spread: 80,
+          origin: { y: 0.6 }
+        });
+      } catch (e) {}
+    }
+
+    function closeChampionModal() {
+      document.getElementById('championModal').classList.add('hidden');
+      switchTab('results');
+    }
+
+    function renderResultsTab() {
+      const qualifiedList = document.getElementById('resultsQualifiedList');
+      const disqList = document.getElementById('resultsDisqualifiedList');
+
+      const qualified = state.students.filter(s => s.status === 'active');
+      const disq = state.students.filter(s => s.status === 'disqualified');
+
+      document.getElementById('resultsQualifiedCount').innerText = qualified.length;
+      document.getElementById('resultsDisqualifiedCount').innerText = disq.length;
+
+      if (qualified.length === 0) {
+        qualifiedList.innerHTML = `<p class="text-slate-500 italic">No qualified spellers.</p>`;
+      } else {
+        qualifiedList.innerHTML = qualified.map((s, idx) => `
+          <div class="flex items-center justify-between p-2.5 bg-slate-900 rounded-xl border border-emerald-500/30">
+            <div>
+              <span class="font-mono-code text-slate-500 mr-2">${idx + 1}.</span>
+              <strong class="text-white">${s.name}</strong>
+              <span class="text-[10px] text-slate-400 ml-2">(${s.className})</span>
+            </div>
+            <span class="text-xs font-bold text-amber-400">${s.roundsPassed} Rounds Passed</span>
+          </div>
+        `).join('');
+      }
+
+      if (disq.length === 0) {
+        disqList.innerHTML = `<p class="text-slate-500 italic">No disqualified spellers.</p>`;
+      } else {
+        disqList.innerHTML = disq.map((s, idx) => `
+          <div class="flex items-center justify-between p-2.5 bg-slate-900 rounded-xl border border-rose-500/30">
+            <div>
+              <span class="font-mono-code text-slate-500 mr-2">${idx + 1}.</span>
+              <strong class="text-slate-300">${s.name}</strong>
+              <span class="text-[10px] text-slate-400 ml-2">(${s.className})</span>
+            </div>
+            <span class="text-xs text-rose-400 font-semibold">Disqualified</span>
+          </div>
+        `).join('');
+      }
+    }
+
+    function exportResultsCSV() {
+      if (state.students.length === 0) {
+        showAlert("No Data", "No speller data available to export.");
+        return;
+      }
+
+      let csv = "Speller Name,Class/Section,Status,Rounds Passed\n";
+      state.students.forEach(s => {
+        csv += `"${s.name}","${s.className}","${s.status}",${s.roundsPassed}\n`;
+      });
+
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Spelling_Bee_Results_Round_${state.round}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+
+    function clearAllData() {
+      if (confirm("Are you sure you want to reset all competition data?")) {
+        state = {
+          wordSheets: [],
+          students: [],
+          round: 1,
+          currentSheetIndex: 0,
+          studentTurnIndex: 0,
+          currentRoundLog: []
+        };
+        updateStats();
+        populateSheetSelectors();
+        renderWordsTable();
+        renderStudentsTable();
+        showAlert("Reset Complete", "All words and student roster data have been cleared.");
+      }
+    }
+
+    // Initialize speech synthesis voices load reliably
+    if ('speechSynthesis' in window) {
+      loadVoices();
+      // Browsers often load voices asynchronously, so we listen for the change event
+      window.speechSynthesis.onvoiceschanged = loadVoices;
+    }
+  </script>
+</body>
+</html>
