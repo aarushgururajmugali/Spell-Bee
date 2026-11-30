@@ -570,6 +570,15 @@
       currentRoundLog: [] // Log of turns in current round
     };
 
+    // Shows phonetics with exactly one pair of slashes, even if the Excel already has / / or [ ] around it
+    function cleanPhonetic(p) {
+      return String(p || '').trim().replace(/^[\/\[\s]+/, '').replace(/[\/\]\s]+$/, '');
+    }
+    function fmtPhonetic(p) {
+      const c = cleanPhonetic(p);
+      return c ? '/' + c + '/' : '';
+    }
+
     // Custom Alert Helper (Replaces alert)
     function showAlert(title, message) {
       document.getElementById('customAlertTitle').innerHTML = `<i class="fa-solid fa-circle-info text-xl"></i> ${title}`;
@@ -681,7 +690,7 @@
 
             parsedWords.push({
               word: wordVal,
-              pronunciation: colMap.pron !== -1 && row[colMap.pron] ? String(row[colMap.pron]).trim() : "",
+              pronunciation: colMap.pron !== -1 && row[colMap.pron] ? cleanPhonetic(row[colMap.pron]) : "",
               meaning: colMap.meaning !== -1 && row[colMap.meaning] ? String(row[colMap.meaning]).trim() : "",
               sentence: colMap.sentence !== -1 && row[colMap.sentence] ? String(row[colMap.sentence]).trim() : "",
               sheet: sheetName,
@@ -901,7 +910,7 @@
         <tr class="hover:bg-slate-900/50 transition-colors">
           <td class="py-2.5 px-4 font-mono-code text-slate-500">${startIdx + idx + 1}</td>
           <td class="py-2.5 px-4 font-bold text-amber-400">${item.word}</td>
-          <td class="py-2.5 px-4 font-mono-code text-slate-400">${item.pronunciation ? '/' + item.pronunciation + '/' : '---'}</td>
+          <td class="py-2.5 px-4 font-mono-code text-slate-400">${item.pronunciation ? fmtPhonetic(item.pronunciation) : '---'}</td>
           <td class="py-2.5 px-4 max-w-xs truncate text-slate-300" title="${item.meaning}">${item.meaning || '---'}</td>
           <td class="py-2.5 px-4 max-w-xs truncate text-slate-400" title="${item.sentence}">${item.sentence || '---'}</td>
           <td class="py-2.5 px-4 text-xs font-semibold text-slate-400"><span class="bg-slate-800 px-2 py-0.5 rounded">${item.sheet}</span></td>
@@ -1058,7 +1067,7 @@
 
       if (targetWordObj) {
         document.getElementById('arenaTargetWord').innerText = targetWordObj.word;
-        document.getElementById('arenaPhonetic').innerText = targetWordObj.pronunciation ? `/${targetWordObj.pronunciation}/` : '';
+        document.getElementById('arenaPhonetic').innerText = targetWordObj.pronunciation ? fmtPhonetic(targetWordObj.pronunciation) : '';
         document.getElementById('arenaMeaning').innerText = targetWordObj.meaning || 'No definition provided in uploaded bank.';
         document.getElementById('arenaSentence').innerText = targetWordObj.sentence || 'No example sentence provided in uploaded bank.';
       }
