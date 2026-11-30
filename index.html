@@ -16,6 +16,7 @@
   
   <!-- Canvas Confetti -->
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 
   <style>
     .font-mono-code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
@@ -33,6 +34,22 @@
       50% { opacity: 0.92; transform: scale(0.995); }
     }
     .animate-pulse-subtle { animation: pulse-subtle 3s infinite ease-in-out; }
+
+    /* ---- Smoothness ---- */
+    html { scroll-behavior: smooth; }
+    button, select, input { transition: transform .15s ease, background-color .2s ease, color .2s ease, border-color .2s ease, box-shadow .2s ease, opacity .2s ease; }
+    button:active:not(:disabled) { transform: scale(0.97); }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes popIn { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: scale(1); } }
+    @keyframes slideInRight { from { opacity: 0; transform: translateX(24px); box-shadow: 0 0 0 2px rgba(16,185,129,.7); } to { opacity: 1; transform: translateX(0); box-shadow: 0 0 0 0 rgba(16,185,129,0); } }
+    main > section:not(.hidden) { animation: fadeUp .3s ease-out; }
+    #roundSummaryModal:not(.hidden), #championModal:not(.hidden), #customAlertModal:not(.hidden) { animation: fadeIn .2s ease-out; }
+    #roundSummaryModal:not(.hidden) > div, #championModal:not(.hidden) > div, #customAlertModal:not(.hidden) > div { animation: popIn .25s ease-out; }
+    .turn-swap { animation: fadeUp .35s ease-out; }
+    .slide-in { animation: slideInRight .6s ease-out; }
+    .pop-in { animation: popIn .5s ease-out; }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
   </style>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen font-sans flex flex-col selection:bg-amber-500 selection:text-slate-950">
@@ -69,6 +86,9 @@
         <button onclick="switchTab('results')" id="nav-results" class="px-3 sm:px-4 py-1.5 rounded-lg font-medium transition-all text-slate-400 hover:text-white">
           <i class="fa-solid fa-chart-line mr-1.5 text-indigo-400"></i>Results
         </button>
+        <button onclick="switchTab('live')" id="nav-live" class="px-3 sm:px-4 py-1.5 rounded-lg font-medium transition-all text-slate-400 hover:text-white">
+          <i class="fa-solid fa-tower-broadcast mr-1.5 text-emerald-400"></i>Live Results <span id="navLiveDot" class="inline-block w-2 h-2 rounded-full bg-slate-600 ml-1"></span>
+        </button>
       </nav>
     </div>
   </header>
@@ -77,6 +97,24 @@
 
     <!-- 1. SETUP TAB -->
     <section id="tab-setup" class="space-y-6">
+      <!-- Two-computer connection -->
+      <div class="glass-card p-5 rounded-2xl border border-emerald-500/30 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-base font-bold text-white"><i class="fa-solid fa-link text-emerald-400 mr-2"></i>Connect Two Computers</h3>
+            <p class="text-xs text-slate-400">Enter the same secret code on every computer. The Arena computer sends the results to all connected Results computers after every round. All need internet.</p>
+          </div>
+          <span id="linkStatusBadge" class="text-xs px-3 py-1 rounded-full bg-slate-800 text-slate-400">Not connected</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="linkCode" type="text" maxlength="20" placeholder="Secret code e.g. APPA2026BEE" class="flex-1 min-w-[180px] bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white uppercase tracking-widest focus:outline-none focus:border-emerald-500">
+          <button onclick="startLink('arena')" class="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl"><i class="fa-solid fa-gavel mr-1.5"></i>This is the ARENA computer</button>
+          <button onclick="startLink('results')" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl"><i class="fa-solid fa-display mr-1.5"></i>This is the RESULTS computer</button>
+          <button onclick="stopLink()" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs rounded-xl">Disconnect</button>
+        </div>
+        <p class="text-[11px] text-slate-500">Tip: use a code that is hard to guess (letters + numbers). Only ONE computer should be the Arena; any number of computers can be Results screens. Start the Arena first or last, the Results screens keep retrying automatically.</p>
+      </div>
+
       <div class="bg-gradient-to-r from-amber-500/10 via-slate-900 to-indigo-950/40 border border-amber-500/20 p-6 rounded-2xl flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 class="text-xl font-bold text-white flex items-center gap-2">
@@ -368,7 +406,36 @@
         </div>
       </div>
     </section>
+
+    <!-- LIVE RESULTS TAB (receives data from the Arena computer) -->
+    <section id="tab-live" class="hidden space-y-6">
+      <div class="glass-card p-5 rounded-2xl border border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 class="text-lg font-bold text-white"><i class="fa-solid fa-tower-broadcast text-emerald-400 mr-2"></i>Live Results</h3>
+          <p class="text-xs text-slate-400">Round results appear here automatically from the Arena computer.</p>
+        </div>
+        <span id="liveStatusText" class="text-xs text-slate-400">Not connected. Open the Setup tab to connect.</span>
+      </div>
+      <div id="liveChampion" class="hidden"></div>
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2 space-y-4" id="liveRounds">
+          <p class="text-slate-500 italic text-sm">No rounds received yet.</p>
+        </div>
+        <div class="space-y-4">
+          <div class="glass-card-emerald p-4 rounded-2xl">
+            <h4 class="font-bold text-emerald-400 text-sm mb-2">Still In <span id="liveQualCount" class="ml-1 text-xs bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full">0</span></h4>
+            <div id="liveQualList" class="space-y-1.5 max-h-72 overflow-y-auto text-xs"></div>
+          </div>
+          <div class="glass-card p-4 rounded-2xl border border-rose-500/30">
+            <h4 class="font-bold text-rose-400 text-sm mb-2">Out <span id="liveDisqCount" class="ml-1 text-xs bg-rose-500/20 text-rose-300 px-2 py-0.5 rounded-full">0</span></h4>
+            <div id="liveDisqList" class="space-y-1.5 max-h-72 overflow-y-auto text-xs"></div>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
+
+  <div id="linkPill" class="hidden fixed bottom-4 left-4 z-40 text-[11px] px-3 py-1.5 rounded-full bg-slate-900/90 border border-slate-700 text-slate-300 shadow-lg"></div>
 
   <!-- 1. NON-BLOCKING FILE PARSING PROGRESS MODAL -->
   <div id="progressModal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
@@ -517,7 +584,7 @@
     }
 
     function switchTab(tabId) {
-      ['setup', 'words', 'students', 'arena', 'results'].forEach(t => {
+      ['setup', 'words', 'students', 'arena', 'results', 'live'].forEach(t => {
         document.getElementById(`tab-${t}`).classList.add('hidden');
         document.getElementById(`nav-${t}`).className = "px-3 sm:px-4 py-1.5 rounded-lg font-medium transition-all text-slate-400 hover:text-white";
       });
@@ -528,6 +595,7 @@
       if (tabId === 'students') renderStudentsTable();
       if (tabId === 'arena') loadArenaTurn();
       if (tabId === 'results') renderResultsTab();
+      if (tabId === 'live') renderLive();
     }
 
     function showProgress(title, text, percent = 0) {
@@ -956,6 +1024,7 @@
       return currentWordObj;
     }
 
+    let lastTurnKey = '';
     function loadArenaTurn() {
       const activeStudents = getCurrentRoundActiveStudents();
       const currentSheet = getActiveWordSheet();
@@ -994,6 +1063,16 @@
         document.getElementById('arenaPhonetic').innerText = targetWordObj.pronunciation ? `/${targetWordObj.pronunciation}/` : '';
         document.getElementById('arenaMeaning').innerText = targetWordObj.meaning || 'No definition provided in uploaded bank.';
         document.getElementById('arenaSentence').innerText = targetWordObj.sentence || 'No example sentence provided in uploaded bank.';
+      }
+
+      // Smooth transition only when the turn (speller or word) actually changed
+      const turnKey = currentStudent.id + '|' + (targetWordObj ? targetWordObj.word : '');
+      if (turnKey !== lastTurnKey) {
+        lastTurnKey = turnKey;
+        ['arenaStudentName', 'arenaTargetWord'].forEach(id => {
+          const el = document.getElementById(id);
+          el.classList.remove('turn-swap'); void el.offsetWidth; el.classList.add('turn-swap');
+        });
       }
     }
 
@@ -1117,6 +1196,9 @@
       const passedInRound = roundTurns.filter(l => l.passed);
       const disqInRound = roundTurns.filter(l => !l.passed);
       const remainingActive = getCurrentRoundActiveStudents();
+
+      // Send this round's result to the connected Results computer (runs silently in the background)
+      try { reportRoundToLink(passedInRound, disqInRound, remainingActive); } catch (e) { console.error(e); }
 
       // If only 1 speller remains active overall, declare Champion!
       if (remainingActive.length === 1) {
@@ -1280,6 +1362,7 @@
           studentTurnIndex: 0,
           currentRoundLog: []
         };
+        try { resetLinkReports(); } catch (e) {}
         updateStats();
         populateSheetSelectors();
         renderWordsTable();
@@ -1293,6 +1376,236 @@
       loadVoices();
       // Browsers often load voices asynchronously, so we listen for the change event
       window.speechSynthesis.onvoiceschanged = loadVoices;
+    }
+  
+    // ===== Multi-computer link (PeerJS, no database) =====
+    // ONE Arena computer (host) -> sends results after each round to ANY NUMBER of Results computers.
+    const link = { mode: null, code: '', peer: null, conn: null, conns: [], connected: false, retryTimer: null, timer: null, lastMsg: 0 };
+    let liveSeen = new Set();   // rounds already shown on the Results screen (so only new ones animate)
+    let liveChampShown = false;
+    let linkReports = [];     // Arena side: one entry per finished round
+    let linkChampion = null;  // Arena side
+    let live = { rounds: [], students: [], champion: null }; // Results side
+
+    function esc(v) {
+      return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function linkNormalizeCode(v) { return (v || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+
+    function linkSetStatus(text, state) {
+      const colors = { ok: 'bg-emerald-500/20 text-emerald-300', wait: 'bg-amber-500/20 text-amber-300', err: 'bg-rose-500/20 text-rose-300', off: 'bg-slate-800 text-slate-400' };
+      const dots = { ok: 'bg-emerald-400', wait: 'bg-amber-400', err: 'bg-rose-400', off: 'bg-slate-600' };
+      const badge = document.getElementById('linkStatusBadge');
+      if (badge) { badge.className = 'text-xs px-3 py-1 rounded-full ' + colors[state]; badge.innerText = text; }
+      const dot = document.getElementById('navLiveDot');
+      if (dot) dot.className = 'inline-block w-2 h-2 rounded-full ml-1 ' + dots[state];
+      const lt = document.getElementById('liveStatusText');
+      if (lt) lt.innerText = text;
+      const pill = document.getElementById('linkPill');
+      if (pill) {
+        if (state === 'off') pill.classList.add('hidden');
+        else { pill.classList.remove('hidden'); pill.innerText = (link.mode === 'arena' ? 'Arena: ' : 'Results: ') + text; }
+      }
+    }
+
+    function stopLink() {
+      clearTimeout(link.retryTimer);
+      clearInterval(link.timer);
+      link.mode = null;
+      try { link.conns.forEach(c => c.close()); } catch (e) {}
+      try { if (link.conn) link.conn.close(); } catch (e) {}
+      try { if (link.peer) link.peer.destroy(); } catch (e) {}
+      link.peer = null; link.conn = null; link.conns = []; link.connected = false;
+      linkSetStatus('Not connected', 'off');
+    }
+
+    function startLink(mode) {
+      const code = linkNormalizeCode(document.getElementById('linkCode').value);
+      if (code.length < 4) { showAlert('Secret Code', 'Please enter a secret code of at least 4 letters/numbers. Use the same code on all computers.'); return; }
+      if (typeof Peer === 'undefined') { showAlert('No Internet', 'The connection library could not be loaded. Please check the internet connection and reload the page.'); return; }
+      stopLink();
+      link.mode = mode; link.code = code;
+      if (mode === 'arena') startArenaHost();
+      else { startResultsClient(); switchTab('live'); }
+    }
+
+    // ---------- Arena computer (host: accepts many Results screens) ----------
+    function arenaStatus() {
+      const n = link.conns.filter(c => c.open).length;
+      if (n === 0) linkSetStatus('Waiting for Results screens (code ' + link.code + ')', 'wait');
+      else linkSetStatus(n + ' Results screen' + (n > 1 ? 's' : '') + ' connected', 'ok');
+    }
+
+    function startArenaHost() {
+      linkSetStatus('Starting…', 'wait');
+      const peer = new Peer('spellbee-' + link.code);
+      link.peer = peer;
+      peer.on('open', () => arenaStatus());
+      clearInterval(link.timer);
+      link.timer = setInterval(() => { // heartbeat so Results screens can detect a dead link quickly
+        link.conns.forEach(c => { try { if (c.open) c.send({ type: 'ping' }); } catch (e) {} });
+      }, 4000);
+      peer.on('connection', c => {
+        link.conns.push(c);
+        c.on('open', () => { arenaStatus(); sendSyncTo(c); }); // new screen catches up with all rounds so far
+        const drop = () => { link.conns = link.conns.filter(x => x !== c); if (link.mode === 'arena') arenaStatus(); };
+        c.on('close', drop);
+        c.on('error', drop);
+      });
+      peer.on('disconnected', () => { if (link.mode === 'arena') { try { peer.reconnect(); } catch (e) {} } });
+      peer.on('error', e => {
+        if (link.mode !== 'arena') return;
+        if (e.type === 'unavailable-id') linkSetStatus('Code already in use (another Arena?), choose a different code', 'err');
+        else linkSetStatus('Network problem, retrying…', 'err');
+      });
+    }
+
+    function buildSync() {
+      return {
+        type: 'sync',
+        rounds: linkReports,
+        champion: linkChampion,
+        students: state.students.map(s => ({ name: s.name, className: s.className, status: s.status, roundsPassed: s.roundsPassed }))
+      };
+    }
+
+    function sendSyncTo(c) {
+      try { if (c.open) c.send(buildSync()); } catch (e) { console.error(e); }
+    }
+
+    function pushSync() {
+      if (link.mode !== 'arena') return;
+      link.conns.forEach(sendSyncTo);
+    }
+
+    function reportRoundToLink(passedInRound, disqInRound, remainingActive) {
+      const sheet = state.wordSheets[state.currentSheetIndex];
+      const entry = {
+        round: state.round,
+        sheetName: sheet ? sheet.sheetName : '',
+        time: new Date().toLocaleTimeString(),
+        remaining: remainingActive.length,
+        passed: passedInRound.map(t => ({ name: t.studentName, className: t.className })),
+        disq: disqInRound.map(t => ({ name: t.studentName, className: t.className, word: t.word }))
+      };
+      const i = linkReports.findIndex(r => r.round === entry.round);
+      if (i >= 0) linkReports[i] = entry; else linkReports.push(entry);
+      linkChampion = remainingActive.length === 1 ? { name: remainingActive[0].name, className: remainingActive[0].className } : null;
+      pushSync();
+    }
+
+    function resetLinkReports() {
+      linkReports = []; linkChampion = null;
+      pushSync();
+    }
+
+    // Reconnect immediately when the internet comes back
+    window.addEventListener('online', () => {
+      if (link.mode === 'results' && !link.connected) { clearTimeout(link.retryTimer); link.retryTimer = setTimeout(() => { if (!link.peer || link.peer.destroyed) startResultsClient(); else if (link.peer.open) resultsConnect(); }, 500); }
+      if (link.mode === 'arena' && link.peer && link.peer.disconnected) { try { link.peer.reconnect(); } catch (e) {} }
+    });
+
+    // ---------- Results computers (clients: any number) ----------
+    function startResultsClient() {
+      linkSetStatus('Connecting…', 'wait');
+      const peer = new Peer();
+      link.peer = peer;
+      clearInterval(link.timer);
+      link.timer = setInterval(() => { // watchdog: no heartbeat for 12s = dead link, reconnect
+        if (link.mode === 'results' && link.connected && Date.now() - link.lastMsg > 12000) {
+          link.connected = false;
+          try { if (link.conn) link.conn.close(); } catch (e) {}
+          linkSetStatus('Connection lost, reconnecting…', 'wait');
+          resultsScheduleRetry();
+        }
+      }, 4000);
+      peer.on('open', () => resultsConnect());
+      peer.on('disconnected', () => { if (link.mode === 'results') { try { peer.reconnect(); } catch (e) {} } });
+      peer.on('error', e => {
+        if (link.mode !== 'results') return;
+        if (e.type === 'peer-unavailable') linkSetStatus('Arena computer not found, retrying…', 'wait');
+        else linkSetStatus('Connection problem, retrying…', 'err');
+        resultsScheduleRetry();
+      });
+    }
+
+    function resultsConnect() {
+      if (link.mode !== 'results' || !link.peer || !link.peer.open) return resultsScheduleRetry();
+      const c = link.peer.connect('spellbee-' + link.code, { reliable: true });
+      link.conn = c;
+      c.on('open', () => { link.connected = true; link.lastMsg = Date.now(); linkSetStatus('Connected to Arena computer', 'ok'); });
+      c.on('data', handleLiveMessage);
+      c.on('close', () => {
+        if (link.conn !== c) return;
+        link.connected = false;
+        if (link.mode === 'results') { linkSetStatus('Disconnected, retrying…', 'wait'); resultsScheduleRetry(); }
+      });
+      c.on('error', () => {});
+    }
+
+    function resultsScheduleRetry() {
+      clearTimeout(link.retryTimer);
+      link.retryTimer = setTimeout(() => {
+        if (link.mode !== 'results' || link.connected) return;
+        try { if (link.conn) link.conn.close(); } catch (e) {}
+        if (!link.peer || link.peer.destroyed) startResultsClient();
+        else if (link.peer.open) resultsConnect();
+        else resultsScheduleRetry();
+      }, 3000);
+    }
+
+    function handleLiveMessage(msg) {
+      link.lastMsg = Date.now();
+      if (!msg || msg.type !== 'sync') return; // 'ping' just keeps the link alive
+      live = { rounds: msg.rounds || [], students: msg.students || [], champion: msg.champion || null };
+      if (!live.rounds.length) liveSeen = new Set();
+      renderLive();
+    }
+
+    function renderLive() {
+      const roundsEl = document.getElementById('liveRounds');
+      if (!roundsEl) return;
+
+      const champEl = document.getElementById('liveChampion');
+      if (live.champion) {
+        champEl.classList.remove('hidden');
+        champEl.innerHTML = `<div class="${liveChampShown ? '' : 'pop-in '}rounded-2xl p-5 text-center bg-gradient-to-r from-amber-500/20 to-amber-300/10 border border-amber-400/40">
+          <div class="text-xs uppercase tracking-widest text-amber-300">Champion</div>
+          <div class="text-3xl font-extrabold text-white mt-1">${esc(live.champion.name)}</div>
+          <div class="text-sm text-slate-300">${esc(live.champion.className)}</div></div>`;
+        liveChampShown = true;
+      } else { champEl.classList.add('hidden'); champEl.innerHTML = ''; liveChampShown = false; }
+
+      if (!live.rounds.length) {
+        roundsEl.innerHTML = '<p class="text-slate-500 italic text-sm">No rounds received yet.</p>';
+      } else {
+        roundsEl.innerHTML = live.rounds.slice().reverse().map(r => `
+          <div class="glass-card p-4 rounded-2xl border border-slate-800 ${liveSeen.has(r.round) ? '' : 'slide-in'}">
+            <div class="flex items-center justify-between mb-3">
+              <h4 class="font-bold text-white">Round ${esc(r.round)} <span class="text-xs text-slate-400 font-normal ml-2">${esc(r.sheetName || '')}</span></h4>
+              <span class="text-xs text-slate-400">${esc(r.time || '')} · ${esc(r.remaining)} remaining</span>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+              <div>
+                <div class="font-bold text-emerald-400 mb-1">Advanced (${r.passed.length})</div>
+                ${r.passed.length ? r.passed.map(p => `<div class="flex justify-between bg-emerald-950/30 border border-emerald-500/20 rounded p-1.5 mb-1"><span class="font-bold text-emerald-300">${esc(p.name)}</span><span class="text-slate-400">${esc(p.className)}</span></div>`).join('') : '<div class="text-slate-500 italic">None</div>'}
+              </div>
+              <div>
+                <div class="font-bold text-rose-400 mb-1">Eliminated (${r.disq.length})</div>
+                ${r.disq.length ? r.disq.map(p => `<div class="flex justify-between bg-rose-950/30 border border-rose-500/20 rounded p-1.5 mb-1"><span><b class="text-rose-300">${esc(p.name)}</b> <span class="text-slate-400">(${esc(p.className)})</span></span><span class="font-mono text-rose-400">${esc(p.word)}</span></div>`).join('') : '<div class="text-slate-500 italic">None</div>'}
+              </div>
+            </div>
+          </div>`).join('');
+        live.rounds.forEach(r => liveSeen.add(r.round));
+      }
+
+      const inList = live.students.filter(s => s.status === 'active');
+      const outList = live.students.filter(s => s.status !== 'active');
+      document.getElementById('liveQualCount').innerText = inList.length;
+      document.getElementById('liveDisqCount').innerText = outList.length;
+      document.getElementById('liveQualList').innerHTML = inList.map(s => `<div class="flex justify-between bg-slate-900 border border-emerald-500/30 rounded p-1.5"><span class="text-white font-semibold">${esc(s.name)} <span class="text-slate-400 font-normal">(${esc(s.className)})</span></span><span class="text-amber-400">${esc(s.roundsPassed)} passed</span></div>`).join('');
+      document.getElementById('liveDisqList').innerHTML = outList.map(s => `<div class="flex justify-between bg-slate-900 border border-rose-500/30 rounded p-1.5"><span class="text-slate-300">${esc(s.name)} <span class="text-slate-500">(${esc(s.className)})</span></span><span class="text-rose-400">${esc(s.roundsPassed)} passed</span></div>`).join('');
     }
   </script>
 </body>
