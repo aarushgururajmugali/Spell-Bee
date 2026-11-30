@@ -33,20 +33,18 @@
       0%, 100% { opacity: 1; transform: scale(1); }
       50% { opacity: 0.92; transform: scale(0.995); }
     }
-    .animate-pulse-subtle { animation: pulse-subtle 3s infinite ease-in-out; }
+    .animate-pulse-subtle { animation: pulse-subtle 3s infinite ease-in-out; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; background: rgba(30, 41, 59, 0.95) !important; will-change: transform; }
 
     /* ---- Smoothness ---- */
     html { scroll-behavior: smooth; }
-    button, select, input { transition: transform .15s ease, background-color .2s ease, color .2s ease, border-color .2s ease, box-shadow .2s ease, opacity .2s ease; }
+    button { transition: transform .12s ease, background-color .15s ease, color .15s ease; }
     button:active:not(:disabled) { transform: scale(0.97); }
     @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
     @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
     @keyframes popIn { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: scale(1); } }
     @keyframes slideInRight { from { opacity: 0; transform: translateX(24px); box-shadow: 0 0 0 2px rgba(16,185,129,.7); } to { opacity: 1; transform: translateX(0); box-shadow: 0 0 0 0 rgba(16,185,129,0); } }
-    main > section:not(.hidden) { animation: fadeUp .3s ease-out; }
-    #roundSummaryModal:not(.hidden), #championModal:not(.hidden), #customAlertModal:not(.hidden) { animation: fadeIn .2s ease-out; }
-    #roundSummaryModal:not(.hidden) > div, #championModal:not(.hidden) > div, #customAlertModal:not(.hidden) > div { animation: popIn .25s ease-out; }
-    .turn-swap { animation: fadeUp .35s ease-out; }
+    @keyframes softFade { from { opacity: .35; } to { opacity: 1; } }
+    .turn-swap { animation: softFade .2s ease-out; }
     .slide-in { animation: slideInRight .6s ease-out; }
     .pop-in { animation: popIn .5s ease-out; }
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
